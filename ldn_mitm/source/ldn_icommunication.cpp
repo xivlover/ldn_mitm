@@ -83,11 +83,11 @@ namespace ams::mitm::ldn {
     }
 
     Result ICommunicationService::GetIpv4Address(sf::Out<u32> address, sf::Out<u32> netmask) {
-        u32 gateway, primary_dns, secondary_dns;
-        Result rc = nifmGetCurrentIpConfigInfo(address.GetPointer(), netmask.GetPointer(), &gateway, &primary_dns, &secondary_dns);
+        u32 ipAddress, mask;
+        Result rc = ipinfoGetIpConfig(&ipAddress, &mask); //ok??
 
-        address.SetValue(ntohl(address.GetValue()));
-        netmask.SetValue(ntohl(netmask.GetValue()));
+        address.SetValue(ipAddress);
+        netmask.SetValue(mask);
 
         LogFormat("get_ipv4_address %x %x", address.GetValue(), netmask.GetValue());
 

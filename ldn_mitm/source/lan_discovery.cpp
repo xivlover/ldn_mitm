@@ -128,10 +128,9 @@ namespace ams::mitm::ldn {
     }
 
     u32 LDUdpSocket::getBroadcast() {
-        u32 address, netmask, gateway, primary_dns, secondary_dns;
-        Result rc = nifmGetCurrentIpConfigInfo(&address, &netmask, &gateway, &primary_dns, &secondary_dns);
-        address = ntohl(address);
-        netmask = ntohl(netmask);
+        u32 address;
+        u32 netmask;
+        Result rc = ipinfoGetIpConfig(&address, &netmask);
         if (R_FAILED(rc)) {
             LogFormat("Broadcast failed to get ip");
             return 0xFFFFFFFF;
@@ -226,7 +225,7 @@ namespace ams::mitm::ldn {
         mac->raw[1] = 0x00;
 
         u32 ip;
-        Result rc = nifmGetCurrentIpAddress(&ip);
+        Result rc = ipinfoGetIpConfig(&ip);
         if (R_SUCCEEDED(rc)) {
             ip = ntohl(ip);
             memcpy(mac->raw + 2, &ip, sizeof(ip));
@@ -522,12 +521,11 @@ namespace ams::mitm::ldn {
 
     Result LANDiscovery::getNodeInfo(NodeInfo *node, const UserConfig *userConfig, u16 localCommunicationVersion) {
         u32 ipAddress;
-        Result rc = nifmGetCurrentIpAddress(&ipAddress);
+        Result rc = ipinfoGetIpConfig(&ipAddress);
         if (R_FAILED(rc))
         {
             return rc;
         }
-        ipAddress = ntohl(ipAddress);
         rc = getFakeMac(&node->macAddress);
         if (R_FAILED(rc)) {
             return rc;
@@ -719,29 +717,15 @@ namespace ams::mitm::ldn {
             this->resetStations();
             this->initialized = false;
 
-            rc = nifmRequestCancel(&request);
-            if (R_FAILED(rc))
-            {
-                LogFormat("final nifmRequestCancel failed: %x", rc);
-            }
-
-            NifmNetworkProfileData networkProfile;
-            rc = nifmGetCurrentNetworkProfile(&networkProfile);
-            if (R_FAILED(rc))
-            {
-                LogFormat("final nifmGetCurrentProfile failed: %x", rc);
-            }
-
-            networkProfile.ip_setting_data.mtu = originalMtu;
-            rc = nifmSetNetworkProfile(&networkProfile, &networkProfile.uuid);
+            rc = nifmCancelRequest();
             if (R_FAILED(rc)) {
-                LogFormat("final nifmSetNetworkProfile failed: %x", rc);
+                LogFormat("nifmCancelRequest failed %x", rc);
             }
         }
 
         this->setState(CommState::None);
 
-        return rc;
+        return 0;
     }
 
     Result LANDiscovery::initialize(LanEventFunc lanEvent, bool listening) {
@@ -750,42 +734,14 @@ namespace ams::mitm::ldn {
             return 0;
         }
 
-        NifmNetworkProfileData networkProfile;
-        Result rc = nifmGetCurrentNetworkProfile(&networkProfile);
-        if (R_FAILED(rc))
-        {
-            LogFormat("nifmGetCurrentNetworkProfile failed: %x", rc);
-            return rc;
-        }
-
-        originalMtu = networkProfile.ip_setting_data.mtu;
-        networkProfile.ip_setting_data.mtu = 1500;
-
-        rc = nifmSetNetworkProfile(&networkProfile, &networkProfile.uuid);
-        if (R_FAILED(rc))
-        {
-            LogFormat("nifmSetNetworkProfile failed: %x", rc);
-            return rc;
-        }
-
-        rc = nifmCreateRequest(&request, true);
-        if (R_FAILED(rc))
-        {
-            LogFormat("nifmCreateRequest failed: %x", rc);
-            return rc;
-        }
-
-        rc = nifmSetLocalNetworkMode(&request, true);
+        Result rc = nifmSetLocalNetworkMode(true);
         if (R_FAILED(rc)) {
             LogFormat("nifmSetLocalNetworkMode failed %x", rc);
-            return rc;
         }
 
-        rc = nifmRequestSubmitAndWait(&request);
-        if (R_FAILED(rc))
-        {
-            LogFormat("nifmRequestSubmitAndWait failed: %x", rc);
-            return rc;
+        rc = nifmSubmitRequestAndWait();
+        if (R_FAILED(rc)) {
+            LogFormat("nifmSubmitRequestAndWait failed %x", rc);
         }
 
         for (auto &i : stations) {

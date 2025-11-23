@@ -20,8 +20,6 @@
 #include <cstdint>
 #include <cstring>
 #include <malloc.h>
-#include <arpa/inet.h>
-#include <sys/socket.h>
 
 #include <switch.h>
 
@@ -49,6 +47,8 @@ namespace ams {
         }
 
         constexpr const ::SocketInitConfig LibnxSocketInitConfig = {
+            /*.bsdsockets_version = 1,*/
+
             .tcp_tx_buf_size = 0x800,
             .tcp_rx_buf_size = 0x1000,
             .tcp_tx_buf_max_size = 0x2000,
@@ -66,7 +66,7 @@ namespace ams {
         alignas(os::MemoryPageSize) constinit u8 g_socket_tmem_buffer[GetLibnxBsdTransferMemorySize(std::addressof(LibnxSocketInitConfig))];
 
         constexpr const ::BsdInitConfig LibnxBsdInitConfig = {
-            .version             = 1,
+            /*.version             = 1,*/
 
             .tmem_buffer         = g_socket_tmem_buffer,
             .tmem_buffer_size    = sizeof(g_socket_tmem_buffer),
@@ -216,7 +216,7 @@ namespace ams {
 
             /* Initialize other services. */
 
-            R_ABORT_UNLESS(nifmInitialize(NifmServiceType_Admin));
+            R_ABORT_UNLESS(ipinfoInit());
             R_ABORT_UNLESS(bsdInitialize(&LibnxBsdInitConfig, LibnxSocketInitConfig.num_bsd_sessions, LibnxSocketInitConfig.bsd_service_type));
             R_ABORT_UNLESS(socketInitialize(&LibnxSocketInitConfig));
         }
